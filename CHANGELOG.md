@@ -14,7 +14,7 @@ All notable changes are listed here. The format follows
 
 - While the latency is measured, the graph panel says so instead of "Press A to test your connection".
 - History's subtitle puts the server's medians first and leaves out the number of tests when it doesn't fit.
-- MiniDeck 1.3.1, with Mozilla's root certificates as of 23 November 2026.
+- MiniDeck 1.3.2, with Mozilla's root certificates as of 23 November 2026.
 
 ### Fixed
 
