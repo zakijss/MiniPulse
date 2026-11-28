@@ -6,6 +6,21 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The latency while downloading and while uploading, beside each speed on the main screen and in `-cli`: how far a busy line slows everything else on it.
+
+### Changed
+
+- While the latency is measured, the graph panel says so instead of "Press A to test your connection".
+- History's subtitle puts the server's medians first and leaves out the number of tests when it doesn't fit.
+- MiniDeck 1.3.1, with Mozilla's root certificates as of 23 November 2026.
+
+### Fixed
+
+- A server that refused every upload (an error status after each one) gave an upload speed made of the bytes sent before each refusal. The test now ends with the server's error.
+- The empty History's message ran off both sides of the screen; it now wraps.
+
 ## [1.2.0] - 2026-11-19
 
 ### Added

@@ -131,7 +131,7 @@ func TestTransferMixedErrors(t *testing.T) {
 	defer srv.Close()
 	plan := Plan{Duration: 1200 * time.Millisecond, Warmup: 200 * time.Millisecond, Streams: 3, DownChunk: 1 << 20, UpChunk: 1 << 20}
 	test := NewTest(selfHosted{base: srv.URL + "/", kind: "librespeed"}, plan, newClient(), nil)
-	if _, err := test.transfer(context.Background(), false); err == nil {
+	if _, _, err := test.transfer(context.Background(), false); err == nil {
 		t.Error("no error from a server that never answers properly")
 	}
 }
@@ -252,5 +252,52 @@ func TestLocateTimesOut(t *testing.T) {
 	}
 	if l := test.Live(); l.Phase != PhaseDone {
 		t.Errorf("live %+v", l)
+	}
+}
+
+// A server that refuses every upload gives an error, not a speed made of
+// the bytes the client sent before each refusal.
+func TestUploadRefused(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusRequestEntityTooLarge)
+	}))
+	defer srv.Close()
+	plan := Plan{Duration: 1200 * time.Millisecond, Warmup: 200 * time.Millisecond, Streams: 2, UpChunk: 2 << 20}
+	test := NewTest(selfHosted{base: srv.URL + "/", kind: "librespeed"}, plan, newClient(), nil)
+	if v, _, err := test.transfer(context.Background(), true); err == nil {
+		t.Errorf("upload gave %.1f Mbit/s from a server that refuses it", v)
+	}
+}
+
+// While data flows, latency probes run beside it, and their median is the
+// result's latency under load.
+func TestLoadedLatency(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/backend/empty.php", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "GET" {
+			time.Sleep(40 * time.Millisecond) // a full buffer on the way
+		}
+		io.Copy(io.Discard, r.Body)
+	})
+	mux.HandleFunc("/backend/garbage.php", func(w http.ResponseWriter, r *http.Request) {
+		buf := make([]byte, 64<<10)
+		for range 16 {
+			if _, err := w.Write(buf); err != nil {
+				return
+			}
+		}
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	plan := Plan{Duration: 1500 * time.Millisecond, Warmup: 200 * time.Millisecond, Streams: 1, DownChunk: 1 << 20, UpChunk: 1 << 20}
+	test := NewTest(selfHosted{base: srv.URL + "/", kind: "librespeed"}, plan, newClient(), nil)
+	for _, up := range []bool{false, true} {
+		v, ping, err := test.transfer(context.Background(), up)
+		if err != nil || v <= 0 {
+			t.Fatalf("up=%v: %v Mbit/s, %v", up, v, err)
+		}
+		if ping < 40 || ping > 1000 {
+			t.Errorf("up=%v: latency under load %.1f ms, want about 40", up, ping)
+		}
 	}
 }

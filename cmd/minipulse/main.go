@@ -93,8 +93,8 @@ func runCLI(addr string, plan Plan, verbose bool) int {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		return 1
 	}
-	fmt.Printf("server   %s %s\nlatency  %.1f ms (jitter %.1f ms, %.0f%% lost)\ndownload %.2f Mbit/s\nupload   %.2f Mbit/s\n",
-		r.Server, r.Where, r.PingMs, r.JitterMs, r.Loss*100, r.Down, r.Up)
+	fmt.Printf("server   %s %s\nlatency  %.1f ms (jitter %.1f ms, %.0f%% lost)\ndownload %.2f Mbit/s (latency %.1f ms)\nupload   %.2f Mbit/s (latency %.1f ms)\n",
+		r.Server, r.Where, r.PingMs, r.JitterMs, r.Loss*100, r.Down, r.DownPingMs, r.Up, r.UpPingMs)
 	return 0
 }
 
@@ -305,8 +305,8 @@ func (a *app) draw() {
 		c     color.RGBA
 	}{
 		{"PING", PhasePing, ms(r.PingMs), "ms", jitter(r), colPing},
-		{"DOWNLOAD", PhaseDown, a.mbps(r.Down), a.set.unit(), "", colDown()},
-		{"UPLOAD", PhaseUp, a.mbps(r.Up), a.set.unit(), "", colUp},
+		{"DOWNLOAD", PhaseDown, a.mbps(r.Down), a.set.unit(), loadedPing(r.DownPingMs), colDown()},
+		{"UPLOAD", PhaseUp, a.mbps(r.Up), a.set.unit(), loadedPing(r.UpPingMs), colUp},
 	} {
 		y := top + i*(tileH+10)
 		tr := image.Rect(x0, y, x1, y+tileH)
@@ -371,6 +371,14 @@ func jitter(r Result) string {
 		s += fmt.Sprintf(" · %.0f%% LOST", r.Loss*100)
 	}
 	return s
+}
+
+// loadedPing labels the latency measured during a download or upload.
+func loadedPing(v float64) string {
+	if v <= 0 {
+		return ""
+	}
+	return "PING " + ms(max(v, 0.1)) + " MS"
 }
 
 // mbps formats a speed in Mbit/s in the unit chosen in Settings.
@@ -456,9 +464,11 @@ func (a *app) drawGraphs(g image.Rectangle, l Live) {
 		}
 		return
 	}
-	if len(l.Down) == 0 && len(l.Up) == 0 {
+	if len(l.Down) == 0 && len(l.Up) == 0 && (!a.running() || l.Phase == PhasePing) {
 		msg := "Press A to test your connection"
-		if a.hasShown {
+		if a.running() {
+			msg = "Measuring latency first"
+		} else if a.hasShown {
 			msg = "Last test " + ago(a.shown.When) + ". Press A to test again."
 		}
 		lines := ui.Wrap(ui.Body, msg, g.Dx()-40)

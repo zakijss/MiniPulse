@@ -80,6 +80,10 @@ type Result struct {
 	Up       float64   `json:"up_mbps"`
 	Signal   int       `json:"signal_dbm,omitempty"`
 	Loss     float64   `json:"loss,omitempty"` // share of latency probes that failed
+	// latency while downloading and while uploading: how far a busy line
+	// slows everything else on it
+	DownPingMs float64 `json:"down_ping_ms,omitempty"`
+	UpPingMs   float64 `json:"up_ping_ms,omitempty"`
 	// the speed every half second, for the graphs
 	DownS []float64 `json:"down_samples,omitempty"`
 	UpS   []float64 `json:"up_samples,omitempty"`
@@ -138,13 +142,13 @@ func (t *Test) Run(ctx context.Context) Result {
 	res.PingMs, res.JitterMs, res.Loss = ping, jitter, loss
 	t.set(func(l *Live) { l.Result = res; l.Phase, l.Progress, l.Mbps = PhaseDown, 0, 0 })
 
-	res.Down, err = t.transfer(ctx, false)
+	res.Down, res.DownPingMs, err = t.transfer(ctx, false)
 	if err != nil {
 		return t.fail(res, err)
 	}
 	t.set(func(l *Live) { l.Result = res; l.Phase, l.Progress, l.Mbps = PhaseUp, 0, 0 })
 
-	res.Up, err = t.transfer(ctx, true)
+	res.Up, res.UpPingMs, err = t.transfer(ctx, true)
 	if err != nil {
 		return t.fail(res, err)
 	}
@@ -249,11 +253,27 @@ func pingStats(ms []float64) (median, jitter float64) {
 }
 
 // transfer keeps Streams connections busy for Duration and returns the
-// speed in Mbit/s over the time after Warmup.
-func (t *Test) transfer(ctx context.Context, up bool) (float64, error) {
+// speed in Mbit/s over the time after Warmup, and the median latency
+// meanwhile (0 if no probe answered).
+func (t *Test) transfer(ctx context.Context, up bool) (mbps, pingMs float64, err error) {
 	ctx, cancel := context.WithTimeout(ctx, t.plan.Duration)
 	defer cancel()
-	var total atomic.Int64
+	// Latency under load, probed on a connection of its own.
+	var loaded []float64 // read after <-probed
+	probed := make(chan struct{})
+	go func() {
+		defer close(probed)
+		for ctx.Err() == nil {
+			if d, err := t.probe(ctx); err == nil && ctx.Err() == nil {
+				loaded = append(loaded, float64(d)/float64(time.Millisecond))
+			}
+			select {
+			case <-ctx.Done():
+			case <-time.After(sampleEvery):
+			}
+		}
+	}()
+	var total, accepted atomic.Int64
 	var (
 		errOnce  sync.Once
 		firstErr error // read after wg.Wait
@@ -270,7 +290,9 @@ func (t *Test) transfer(ctx context.Context, up bool) (float64, error) {
 				} else {
 					err = t.download(ctx, &total)
 				}
-				if err != nil && ctx.Err() == nil {
+				if err == nil {
+					accepted.Add(1)
+				} else if ctx.Err() == nil {
 					errOnce.Do(func() { firstErr = err })
 					time.Sleep(200 * time.Millisecond) // don't spin on a refusing server
 				}
@@ -309,20 +331,26 @@ loop:
 	}
 	end := time.Now()
 	wg.Wait()
+	<-probed
 	if err := context.Cause(ctx); errors.Is(err, context.Canceled) {
-		return 0, err
+		return 0, 0, err
 	}
 	b := total.Load()
+	// Upload bytes count as they are sent, before the server answers: if
+	// it refused every one, they are no speed.
+	if firstErr != nil && (b == 0 || up && accepted.Load() == 0) {
+		return 0, 0, firstErr
+	}
 	if b == 0 {
-		if firstErr != nil {
-			return 0, firstErr
-		}
-		return 0, errors.New("nothing was transferred")
+		return 0, 0, errors.New("nothing was transferred")
+	}
+	if len(loaded) > 0 {
+		pingMs, _ = pingStats(loaded)
 	}
 	if warmAt.IsZero() { // too short a test to skip the ramp-up
-		return mbit(b, end.Sub(start)), nil
+		return mbit(b, end.Sub(start)), pingMs, nil
 	}
-	return mbit(b-warmBytes, end.Sub(warmAt)), nil
+	return mbit(b-warmBytes, end.Sub(warmAt)), pingMs, nil
 }
 
 func mbit(bytes int64, d time.Duration) float64 {

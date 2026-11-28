@@ -31,7 +31,8 @@ func TestScreens(t *testing.T) {
 	}
 	down := []float64{3.1, 14.2, 22.5, 26.8, 27.9, 28.4, 27.2, 28.9, 29.3, 28.1, 27.7, 28.6, 29.0, 28.8, 27.9, 28.3, 28.7, 29.1, 28.2, 28.5}
 	up := []float64{1.2, 8.4, 15.6, 19.8, 20.4, 21.2, 20.9, 21.5, 20.7, 21.0, 21.3}
-	res := Result{When: time.Now().Add(-3 * time.Minute), Server: "Cloudflare", Where: "Frankfurt (FRA)", PingMs: 21.6, JitterMs: 3.2, Down: 28.43, Up: 20.96}
+	res := Result{When: time.Now().Add(-3 * time.Minute), Server: "Cloudflare", Where: "Frankfurt (FRA)", PingMs: 21.6, JitterMs: 3.2, Down: 28.43, Up: 20.96,
+		DownPingMs: 64.2, UpPingMs: 118.5}
 
 	shot("1-first-run", func(a *app) {})
 	shot("2-latency", func(a *app) {
@@ -92,6 +93,12 @@ func TestScreens(t *testing.T) {
 	close(ch)
 	a.input = ch
 	a.history() // draws once, then the closed input ends it
+
+	t.Setenv("MINIDECK_UI_PNG", filepath.Join(dir, "minipulse-12-history-empty.png"))
+	if scr, err = ui.Open(); err != nil {
+		t.Fatal(err)
+	}
+	(&app{scr: scr, input: closed}).history()
 }
 
 type errorString string

@@ -214,15 +214,19 @@ func (a *app) saveSettings() {
 }
 
 // history lists past results, newest first. A shows one on the main
-// screen, START runs a new test, L2 and R2 jump to the newest and oldest.
+// screen and START runs a new test; L2 and R2 jump to the newest and
+// oldest through List.Handle.
 func (a *app) history() {
 	s := a.scr
 	var l ui.List
 	for {
 		if len(a.hist) == 0 {
 			top := s.StaticFrame("History", "No tests yet", ui.Hint{Button: "START", Label: "Test"}, ui.Hint{Button: "B", Label: "Back"})
-			msg := "Tests you run with A or START show up here, newest first."
-			s.TextCenter(ui.W/2, top+120, msg, ui.Body, ui.Muted)
+			y := top + 100
+			for _, line := range ui.Wrap(ui.Body, "Tests you run with A or START show up here, newest first.", ui.W-80) {
+				s.TextCenter(ui.W/2, y, line, ui.Body, ui.Muted)
+				y += ui.LineHeight(ui.Body)
+			}
 			s.Present()
 		} else {
 			l.Items = l.Items[:0]
@@ -236,9 +240,13 @@ func (a *app) history() {
 			// different servers don't mix
 			srv := a.hist[max(l.Sel, 0)].Server
 			same := sameServer(a.hist, srv)
-			sub := fmt.Sprintf("%s · %s median ↓ %s  ↑ %s %s", plural(len(a.hist), "test"), srv,
+			sub := fmt.Sprintf("%s median ↓ %s  ↑ %s %s", srv,
 				orDash(a.mbps(median(same, func(r Result) float64 { return r.Down }))),
 				orDash(a.mbps(median(same, func(r Result) float64 { return r.Up }))), a.set.unit())
+			// the count only when it fits whole: the medians matter more
+			if n := sub + " · " + plural(len(a.hist), "test"); ui.Measure(ui.Small, n) <= ui.W-60 {
+				sub = n
+			}
 			top := s.StaticFrame("History", ui.Fit(ui.Small, sub, ui.W-60), ui.Hint{Button: "A", Label: "Show"}, ui.Hint{Button: "Y", Label: "Delete"},
 				ui.Hint{Button: "X", Label: "Clear all"}, ui.Hint{Button: "START", Label: "Test"}, ui.Hint{Button: "B", Label: "Back"})
 			l.Draw(s, image.Rect(20, top, ui.W-26, ui.H-58))
@@ -262,10 +270,6 @@ func (a *app) history() {
 				a.show(a.hist[l.Sel])
 				return
 			}
-		case ui.L2:
-			l.Sel = 0
-		case ui.R2:
-			l.Sel = max(0, len(a.hist)-1)
 		case ui.Y:
 			// Asks first, like Clear all: one stray press used to remove a
 			// result with no way back.
