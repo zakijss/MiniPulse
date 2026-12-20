@@ -34,6 +34,8 @@ type Settings struct {
 	Units string `json:"units,omitempty"`
 	// LatencyOnly skips the download and upload.
 	LatencyOnly bool `json:"latency_only,omitempty"`
+	// DataNoted is set once the data-use note isn't wanted any more.
+	DataNoted bool `json:"data_noted,omitempty"`
 }
 
 // Choices for Settings' Test length and Connections rows.

@@ -141,6 +141,9 @@ func (a *app) start() {
 		a.note = "Wi-Fi is off: turn it on in Onion's settings"
 		return
 	}
+	if !a.set.DataNoted && !a.set.LatencyOnly && !a.dataNote() {
+		return
+	}
 	analytics.Event("test_start", nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	a.cancel, a.failed = cancel, nil
@@ -148,6 +151,45 @@ func (a *app) start() {
 	a.done = make(chan Result, 1)
 	t, done := a.test, a.done
 	go func() { done <- t.Run(ctx) }()
+}
+
+// wifiCeiling is about the most the Mini Plus's Wi-Fi carries, in Mbit/s
+// (see defaultPlan): more connections share it, so only the test's
+// length changes how much data a test can use.
+const wifiCeiling = 40
+
+// dataMB is about the most data a test of plan uses, in megabytes: the
+// Wi-Fi's ceiling for the length of the download and of the upload.
+func dataMB(p Plan) int {
+	if p.LatencyOnly {
+		return 0
+	}
+	return int(2 * p.Duration.Seconds() * wifiCeiling / 8)
+}
+
+// dataNote says how much data a test uses before it starts, until X turns
+// the note off. It reports whether to go ahead.
+func (a *app) dataNote() bool {
+	p := a.set.plan()
+	a.scr.Alert(fmt.Sprintf("Uses up to about %d MB", dataMB(p)),
+		fmt.Sprintf("%.0f seconds each way over %s, as fast as the Wi-Fi goes. On a metered hotspot, pick a shorter test or Latency only in Settings. Press X to start and not see this again.",
+			p.Duration.Seconds(), plural(p.Streams, "connection")), "Start", "Back")
+	for ev := range a.input {
+		if !ev.Pressed || ev.Repeat {
+			continue
+		}
+		switch ev.Button {
+		case ui.A:
+			return true
+		case ui.X:
+			a.set.DataNoted = true
+			a.saveSettings()
+			return true
+		case ui.B, ui.Menu:
+			return false
+		}
+	}
+	return false
 }
 
 func (a *app) stop() {

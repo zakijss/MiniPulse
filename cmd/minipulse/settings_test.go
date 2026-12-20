@@ -119,7 +119,7 @@ func TestSettingsCycle(t *testing.T) {
 // is a closed local port; the test is stopped at once.)
 func TestTestUsesSettings(t *testing.T) {
 	scr, _ := lookScreen(t)
-	a := &app{scr: scr, set: Settings{Server: "http://127.0.0.1:1", Kind: "librespeed", Seconds: 5, Streams: 1},
+	a := &app{scr: scr, set: Settings{Server: "http://127.0.0.1:1", Kind: "librespeed", Seconds: 5, Streams: 1, DataNoted: true},
 		client: newClient(), changed: make(chan struct{}, 1)}
 	a.start()
 	if a.test == nil {
@@ -143,5 +143,45 @@ func TestHistoryShow(t *testing.T) {
 	a.run()
 	if !a.hasShown || a.shown.Down != 30 {
 		t.Errorf("shown %+v, want the oldest result", a.shown)
+	}
+}
+
+// Before a test, a note says about how much data it uses: B goes back
+// without testing, A starts, X starts and turns the note off for good.
+// A latency-only test, which uses almost none, starts without it.
+func TestDataNote(t *testing.T) {
+	if dataMB(defaultPlan) != 100 || dataMB(Settings{Seconds: 5}.plan()) != 50 || dataMB(Settings{LatencyOnly: true}.plan()) != 0 {
+		t.Errorf("estimates %d, %d MB", dataMB(defaultPlan), dataMB(Settings{Seconds: 5}.plan()))
+	}
+	scr, _ := lookScreen(t)
+	dir := t.TempDir()
+	try := func(set Settings, bs ...ui.Button) *app {
+		a := &app{scr: scr, st: store{dir: dir}, set: set, input: presses(bs...),
+			client: newClient(), changed: make(chan struct{}, 1)}
+		a.start()
+		if a.test != nil {
+			a.stop()
+			<-a.done
+		}
+		return a
+	}
+	srv := Settings{Server: "http://127.0.0.1:1", Kind: "librespeed"}
+	if a := try(srv, ui.B); a.done != nil || a.set.DataNoted {
+		t.Error("B started a test")
+	}
+	if a := try(srv, ui.A); a.done == nil || a.set.DataNoted {
+		t.Error("A didn't start a test, or turned the note off")
+	}
+	a := try(srv, ui.X)
+	if a.done == nil || !a.set.DataNoted || !(store{dir: dir}).settings().DataNoted {
+		t.Error("X didn't start a test and turn the note off for good")
+	}
+	if a := try(a.set); a.done == nil {
+		t.Error("the note showed again")
+	}
+	lat := srv
+	lat.LatencyOnly = true
+	if a := try(lat); a.done == nil {
+		t.Error("a latency-only test waited for the note")
 	}
 }
