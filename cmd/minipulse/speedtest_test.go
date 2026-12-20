@@ -112,6 +112,9 @@ func TestStoreRoundTrip(t *testing.T) {
 	if h := st.history(); h != nil {
 		t.Errorf("corrupt history gave %v", h)
 	}
+	if b, _ := os.ReadFile(filepath.Join(st.dir, "history.json.bad")); string(b) != `[{"when": "yesterday"` {
+		t.Errorf("the corrupt history wasn't kept: %q", b)
+	}
 }
 
 // Streams that fail in different ways (an error status, a dropped

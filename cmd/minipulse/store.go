@@ -115,11 +115,14 @@ func (st store) settings() Settings {
 }
 
 // history reads history.json, newest first. A missing or unreadable file
-// gives an empty history.
+// gives an empty history; an unreadable one is set aside as
+// history.json.bad first, so the next result doesn't overwrite it.
 func (st store) history() []Result {
 	var h []Result
 	if err := st.load("history.json", &h); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		log.Printf("history.json: %v", err)
+		p := filepath.Join(st.dir, "history.json")
+		os.Rename(p, p+".bad")
 		return nil
 	}
 	return h
