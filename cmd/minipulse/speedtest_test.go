@@ -52,6 +52,16 @@ func TestParseWireless(t *testing.T) {
 	if _, ok := parseWireless(strings.NewReader(in), "wlan1"); ok {
 		t.Error("wlan1 (-256, not associated) should be unknown")
 	}
+	// a level printed as an unsigned byte, and a line with no space
+	// after the name
+	if d, ok := parseWireless(strings.NewReader("wlan0:0000   46.  190.  0.  0 0 0 0 0 0\n"), "wlan0"); !ok || d != -66 {
+		t.Errorf("unsigned level = %d %v", d, ok)
+	}
+	for _, bad := range []string{"wlan0: 0000  70.  40.  0.\n", "wlan0: 0000\n", "wlan0: x y z\n", ""} {
+		if d, ok := parseWireless(strings.NewReader(bad), "wlan0"); ok {
+			t.Errorf("%q gave %d dBm", bad, d)
+		}
+	}
 	if signalWords(-74) != "Weak" || signalWords(-50) != "Excellent" {
 		t.Error("signal words")
 	}

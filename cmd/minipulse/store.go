@@ -169,6 +169,10 @@ func parseWireless(r io.Reader, iface string) (int, bool) {
 			return 0, false
 		}
 		lvl, err := strconv.ParseFloat(strings.TrimSuffix(f[2], "."), 64)
+		// Some drivers print the dBm as an unsigned byte (190 for -66).
+		if lvl > 145 && lvl < 256 {
+			lvl -= 256
+		}
 		if err != nil || lvl >= 0 || lvl < -110 {
 			return 0, false // not associated, or a driver that reports otherwise
 		}
