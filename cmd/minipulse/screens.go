@@ -48,6 +48,7 @@ func settingsItems(set Settings) []ui.Item {
 			Sub: "Each way, after the latency check"},
 		streams,
 		units,
+		ui.AboutItem(appName),
 		ui.AppearanceItem(),
 		ui.AnalyticsItem(appName),
 	}
@@ -121,6 +122,8 @@ func (a *app) settings() {
 				s.Appearance(a.input)
 			} else if it.Label == "Usage data" {
 				s.Analytics(a.input, appName)
+			} else if it.Label == "About" {
+				s.About(a.input, appName)
 			} else {
 				a.chooseServer()
 			}
