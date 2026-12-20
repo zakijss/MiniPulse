@@ -28,6 +28,10 @@ Needs a Miyoo Mini Plus on Onion OS 4.4, with Wi-Fi. Other devices and firmwares
 
 In the history, **A** shows a result with its graphs, **START** runs a new test, **Y** deletes a result, **X** clears them all, and **L2**/**R2** jump to the newest and oldest. The medians shown are those of the selected result's server.
 
+## Privacy
+
+Usage data is off unless you turn it on: MiniPulse asks once on first run, and **Settings > Usage data** changes it later. When on, it sends a random install ID (shared by the MiniDeck apps on the card), the app's name and version, the device model and Onion version, which screens you open and for how long, and that a test was started. It never sends your test results, servers or addresses. The server takes your country from the request and does not store your IP address. The data passes through Cloudflare on its way to the developer's server.
+
 ## Building
 
 ```sh

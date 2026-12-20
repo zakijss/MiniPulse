@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zakijss/minideck/analytics"
 	"github.com/zakijss/minideck/ui"
 )
 
@@ -48,6 +49,7 @@ func settingsItems(set Settings) []ui.Item {
 		streams,
 		units,
 		ui.AppearanceItem(),
+		ui.AnalyticsItem(appName),
 	}
 }
 
@@ -78,6 +80,7 @@ func stepInt(list []int, cur, step int) int {
 // settings is the Settings screen. A opens a row; on a setting, A and
 // right step it forward and left steps it back.
 func (a *app) settings() {
+	analytics.Screen("Settings")
 	s := a.scr
 	l := ui.List{}
 	for {
@@ -116,6 +119,8 @@ func (a *app) settings() {
 			}
 			if it.Label == "Appearance" {
 				s.Appearance(a.input)
+			} else if it.Label == "Usage data" {
+				s.Analytics(a.input, appName)
 			} else {
 				a.chooseServer()
 			}
@@ -217,6 +222,7 @@ func (a *app) saveSettings() {
 // screen and START runs a new test; L2 and R2 jump to the newest and
 // oldest through List.Handle.
 func (a *app) history() {
+	analytics.Screen("History")
 	s := a.scr
 	var l ui.List
 	for {

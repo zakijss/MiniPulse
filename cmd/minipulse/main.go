@@ -25,6 +25,7 @@ import (
 
 	_ "golang.org/x/crypto/x509roots/fallback" // the card has no CA bundle
 
+	"github.com/zakijss/minideck/analytics"
 	"github.com/zakijss/minideck/appdir"
 	"github.com/zakijss/minideck/ui"
 	"github.com/zakijss/minideck/version"
@@ -49,6 +50,8 @@ func main() {
 		log.Fatal(err)
 	}
 	defer scr.Close()
+	analytics.Start(appName)
+	defer analytics.Close()
 	st := store{dir: appdir.Dir()}
 	a := &app{scr: scr, input: ui.Input(), st: st, set: st.settings(), hist: st.history(),
 		client: newClient(), changed: make(chan struct{}, 1)}
@@ -56,8 +59,12 @@ func main() {
 		a.shown, a.hasShown = a.hist[0], true
 		a.last = Live{Phase: PhaseDone, Down: a.shown.DownS, Up: a.shown.UpS, Result: a.shown}
 	}
+	scr.AskAnalytics(a.input, appName)
 	a.run()
 }
+
+// appName is the app's name in usage data (see minideck/analytics).
+const appName = "MiniPulse"
 
 // runCLI runs one test without the screen, printing progress to stderr and
 // the result to stdout, and returns the exit status.
@@ -134,6 +141,7 @@ func (a *app) start() {
 		a.note = "Wi-Fi is off: turn it on in Onion's settings"
 		return
 	}
+	analytics.Event("test_start", nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	a.cancel, a.failed = cancel, nil
 	a.test = NewTest(a.set.server(), a.set.plan(), a.client, a.poke)
@@ -179,6 +187,7 @@ func (a *app) run() {
 	tick := time.NewTicker(2 * time.Second)
 	defer tick.Stop()
 	for {
+		analytics.Screen("Home")
 		a.draw()
 		var done chan Result
 		if a.running() {
