@@ -32,6 +32,8 @@ type Settings struct {
 	Streams int `json:"connections,omitempty"`
 	// Units is "" for Mbit/s or "MB/s". Results are kept in Mbit/s.
 	Units string `json:"units,omitempty"`
+	// LatencyOnly skips the download and upload.
+	LatencyOnly bool `json:"latency_only,omitempty"`
 }
 
 // Choices for Settings' Test length and Connections rows.
@@ -49,6 +51,7 @@ func (s Settings) plan() Plan {
 	if slices.Contains(connections, s.Streams) {
 		p.Streams = s.Streams
 	}
+	p.LatencyOnly = s.LatencyOnly
 	return p
 }
 

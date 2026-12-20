@@ -304,3 +304,31 @@ func TestLoadedLatency(t *testing.T) {
 		}
 	}
 }
+
+// A latency-only test stops after the latency: nothing is downloaded or
+// uploaded.
+func TestLatencyOnly(t *testing.T) {
+	var transfers atomic.Int64
+	mux := http.NewServeMux()
+	mux.HandleFunc("/backend/empty.php", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "POST" {
+			transfers.Add(1)
+		}
+	})
+	mux.HandleFunc("/backend/garbage.php", func(w http.ResponseWriter, r *http.Request) { transfers.Add(1) })
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	plan := Settings{LatencyOnly: true}.plan()
+	plan.Pings = 3
+	test := NewTest(selfHosted{base: srv.URL + "/", kind: "librespeed"}, plan, newClient(), nil)
+	r := test.Run(context.Background())
+	if l := test.Live(); l.Err != nil || l.Phase != PhaseDone {
+		t.Fatalf("live %+v", l)
+	}
+	if r.Loss != 0 || r.Down != 0 || r.Up != 0 {
+		t.Errorf("result %+v", r)
+	}
+	if n := transfers.Load(); n != 0 {
+		t.Errorf("%d downloads or uploads in a latency-only test", n)
+	}
+}

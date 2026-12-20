@@ -100,6 +100,14 @@ func TestSettingsCycle(t *testing.T) {
 	if set.Streams != 6 {
 		t.Errorf("left from 1 connection gives %d", set.Streams)
 	}
+	change(&set, setMeasure, 1)
+	if !set.plan().LatencyOnly || settingsItems(set)[4].Detail != "Latency only" {
+		t.Error("Measure didn't switch to latency only")
+	}
+	change(&set, setMeasure, -1)
+	if set.plan().LatencyOnly {
+		t.Error("Measure didn't switch back")
+	}
 	change(&set, setUnits, 1)
 	change(&set, setUnits, -1)
 	if set.Units != "" {

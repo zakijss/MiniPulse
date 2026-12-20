@@ -19,6 +19,7 @@ const (
 	setLength setting = iota
 	setStreams
 	setUnits
+	setMeasure
 )
 
 // settingsItems is the Settings list: the server, the test's length and
@@ -42,12 +43,18 @@ func settingsItems(set Settings) []ui.Item {
 	if set.megabytes() {
 		units.Detail, units.Sub = "MB/s", "Megabytes, as downloads show"
 	}
+	measure := ui.Item{Label: "Measure", Icon: "chart", Detail: "Everything", Value: setMeasure,
+		Sub: "Latency, then download and upload"}
+	if set.LatencyOnly {
+		measure.Detail, measure.Sub = "Latency only", "A few seconds, almost no data"
+	}
 	return []ui.Item{
 		{Label: "Server", Icon: "server", Sub: srv, Chevron: true},
 		{Label: "Test length", Icon: "clock", Detail: fmt.Sprintf("%.0f s", p.Duration.Seconds()), Value: setLength,
 			Sub: "Each way, after the latency check"},
 		streams,
 		units,
+		measure,
 		ui.AboutItem(appName),
 		ui.AppearanceItem(),
 		ui.AnalyticsItem(appName),
@@ -68,6 +75,8 @@ func change(set *Settings, r setting, step int) {
 		} else {
 			set.Units = "MB/s"
 		}
+	case setMeasure:
+		set.LatencyOnly = !set.LatencyOnly
 	}
 }
 

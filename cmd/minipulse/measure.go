@@ -46,6 +46,8 @@ type Plan struct {
 	Streams   int           // parallel connections
 	DownChunk int64         // bytes per download request
 	UpChunk   int64         // bytes per upload request
+	// LatencyOnly stops after the latency, with no download or upload.
+	LatencyOnly bool
 }
 
 // The Mini Plus's Wi-Fi tops out around 40 Mbit/s and its CPU has to do
@@ -140,6 +142,10 @@ func (t *Test) Run(ctx context.Context) Result {
 		return t.fail(res, err)
 	}
 	res.PingMs, res.JitterMs, res.Loss = ping, jitter, loss
+	if t.plan.LatencyOnly {
+		t.set(func(l *Live) { l.Result = res; l.Phase, l.Progress = PhaseDone, 1 })
+		return res
+	}
 	t.set(func(l *Live) { l.Result = res; l.Phase, l.Progress, l.Mbps = PhaseDown, 0, 0 })
 
 	res.Down, res.DownPingMs, err = t.transfer(ctx, false)

@@ -24,7 +24,7 @@ Needs a Miyoo Mini Plus on Onion OS 4.4, with Wi-Fi. Other devices and firmwares
 
 ## Using it
 
-**A** starts and stops a test (and tries again after an error), **X** opens the history and **Y** the settings: the server, the test length (5, 10 or 20 seconds each way), the connections (1, 3 or 6) and Mbit/s or MB/s. The Wi-Fi signal on the main screen updates every two seconds, so you can walk around to find a better spot before testing.
+**A** starts and stops a test (and tries again after an error), **X** opens the history and **Y** the settings: the server, the test length (5, 10 or 20 seconds each way), the connections (1, 3 or 6), Mbit/s or MB/s, and whether to measure the latency only (a few seconds, almost no data). The Wi-Fi signal on the main screen updates every two seconds, so you can walk around to find a better spot before testing.
 
 In the history, **A** shows a result with its graphs, **START** runs a new test, **Y** deletes a result, **X** clears them all, and **L2**/**R2** jump to the newest and oldest. The medians shown are those of the selected result's server.
 

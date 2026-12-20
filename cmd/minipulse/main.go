@@ -438,6 +438,8 @@ func (a *app) drawDial(r image.Rectangle, l Live, live bool) {
 		frac = dialFrac(l.Mbps)
 	case a.failed != nil:
 		label, val, unit, col = "ERROR", "!", "SEE BELOW", ui.Bad
+	case a.hasShown && a.shown.Down <= 0 && a.shown.PingMs > 0: // a latency-only test
+		label, val, unit, col = "LATENCY", ms(a.shown.PingMs), "ms", colPing
 	case a.hasShown:
 		label, val, unit, frac = "DOWNLOAD", a.mbps(a.shown.Down), a.set.unit(), dialFrac(a.shown.Down)
 	}
@@ -450,7 +452,11 @@ func (a *app) drawDial(r image.Rectangle, l Live, live bool) {
 	s.TextCenter(icx, int(cy)+24, unit, ui.Caps, ui.Muted)
 	// the test's progress, as a thin bar under the dial
 	if live {
-		total := (float64(l.Phase-PhasePing) + l.Progress) / 3
+		phases := 3.0
+		if a.test.plan.LatencyOnly {
+			phases = 1
+		}
+		total := (float64(l.Phase-PhasePing) + l.Progress) / phases
 		s.Bar(image.Rect(r.Min.X+24, r.Max.Y-14, r.Max.X-24, r.Max.Y-10), math.Min(1, total), col)
 	}
 }
@@ -477,6 +483,9 @@ func (a *app) drawGraphs(g image.Rectangle, l Live) {
 		msg := "Press A to test your connection"
 		if a.running() {
 			msg = "Measuring latency first"
+			if a.test.plan.LatencyOnly {
+				msg = "Measuring latency"
+			}
 		} else if a.hasShown {
 			msg = "Last test " + ago(a.shown.When) + ". Press A to test again."
 		}
