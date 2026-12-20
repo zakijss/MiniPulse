@@ -10,7 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -191,7 +191,8 @@ func serverTime(h http.Header) time.Duration {
 }
 
 // newClient makes the HTTP client for tests. Each stream gets its own
-// connection; nothing is compressed. Tailnet addresses go through
+// connection; nothing is compressed. Addresses on the tailnet, or on the
+// WireGuard or NetBird network MiniScale has joined, go through
 // MiniScale's HTTP proxy when it runs, since MiniScale works in userspace
 // and the system can't route to them.
 func newClient() *http.Client {
@@ -210,13 +211,27 @@ func newClient() *http.Client {
 	return &http.Client{Transport: tr}
 }
 
-const tailscaleSock = "/tmp/miniscale/tailscaled.sock"
+// miniscaleRun is where MiniScale keeps its sockets while it runs (tests
+// point it elsewhere).
+var miniscaleRun = "/tmp/miniscale"
 
-func tailnetProxy(r *http.Request) (*url.URL, error) {
-	if !isTailnet(r.URL.Hostname()) {
-		return nil, nil
+// miniscaleOn reports whether MiniScale runs, on any of its networks: the
+// status socket of Tailscale, WireGuard or NetBird is there.
+func miniscaleOn() bool {
+	for _, sock := range []string{"tailscaled.sock", "wg.sock", "netbird.sock"} {
+		if fileExists(filepath.Join(miniscaleRun, sock)) {
+			return true
+		}
 	}
-	if _, err := os.Stat(tailscaleSock); err != nil {
+	return false
+}
+
+// tailnetProxy sends what tnet routes through MiniScale (the tailnet
+// rules, plus the WireGuard or NetBird routes MiniScale lists) to its
+// proxy. With MiniScale off, everything goes direct: a short name like
+// "nas" may then still be on the local network.
+func tailnetProxy(r *http.Request) (*url.URL, error) {
+	if !isTailnet(r.URL.Hostname()) || !miniscaleOn() {
 		return nil, nil
 	}
 	return tnet.HTTPProxyURL(), nil

@@ -8,7 +8,7 @@
 
 Latency, jitter, download and upload speed over the Miyoo Mini Plus's Wi-Fi. Part of [MiniDeck](https://github.com/zakijss/MiniDeck).
 
-- Tests against Cloudflare's nearest data centre (no account), or your own [LibreSpeed](https://github.com/librespeed/speedtest) or [OpenSpeedTest](https://openspeedtest.com) server, at home or on your tailnet.
+- Tests against Cloudflare's nearest data centre (no account), or your own [LibreSpeed](https://github.com/librespeed/speedtest) or [OpenSpeedTest](https://openspeedtest.com) server, at home or reached through MiniScale (Tailscale, WireGuard or NetBird).
 - Three connections for ten seconds each way, as browser speed tests do, with the Wi-Fi signal beside each result.
 - Measures the latency while downloading and uploading as well, which shows whether a busy line slows everything else on it.
 - Says how a download compares with your usual: the median of your earlier tests against the same server.

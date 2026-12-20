@@ -192,8 +192,8 @@ func (a *app) useServer(base string) error {
 	s.Present()
 	sv, err := detect(context.Background(), a.client, base)
 	if err != nil {
-		if isTailnet(hostOf(base)) && !fileExists(tailscaleSock) {
-			err = fmt.Errorf("%v. It's on your tailnet: turn MiniScale on first", err)
+		if isTailnet(hostOf(base)) && !miniscaleOn() {
+			err = fmt.Errorf("%v. It's reached through MiniScale (Tailscale, WireGuard or NetBird): turn MiniScale on first", err)
 		}
 		return err
 	}
