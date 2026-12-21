@@ -6,6 +6,19 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Usage data, off unless you turn it on: asked once on first run, with a row in Settings to change it. When on, it sends a random install ID, the app's name and version, the device model and Onion version, and which screens you open and for how long. The data passes through Cloudflare; the server keeps the country and not your address. The README's Privacy section says the same.
+- An About screen (Settings) with the release, device, Onion version and free memory.
+- Settings > Measure: Latency only runs just the latency part of a test.
+- Before a test, a note says about how much data it uses; X turns the note off.
+- Servers on a WireGuard or NetBird network work through MiniScale, as Tailscale ones did.
+
+### Fixed
+
+- A history file that can't be read is kept as history.json.bad instead of being overwritten.
+- The Wi-Fi signal also reads drivers that print the level as an unsigned number.
+
 ## [1.3.1] - 2026-12-07
 
 ### Fixed
